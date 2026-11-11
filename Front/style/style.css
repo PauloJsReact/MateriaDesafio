@@ -11,10 +11,22 @@
   justify-content: center;
 }
 #user-menu{
-  display: block;
-  border: 0 20px 0;
-  border-color: blue;
+  border-top: 5px solid black;
+  border-bottom: 5px solid black;
+  margin-top: 80px;
 }
 #icon-user {
     color: rgb(2, 17, 17);
+}
+.card-img-top{
+  width: 150px;
+  margin: 5px;
+}
+#usuario{
+  margin: 5px;
+}
+foter-desig-1{
+  display: block;
+  background-color: blue;
+  
 }

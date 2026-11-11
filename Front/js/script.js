@@ -1,5 +1,5 @@
 console.log("aqui fica a logica")
-let id ="/6aee7855a633e8462f33b4dd";
+let id ="/6aec56766f237b9f4f0fa655";
 const url = "http://localhost:3000/usuario";
 const urlUsers = url+id;
 
@@ -24,8 +24,8 @@ function print(params) {
 
     params.forEach(element => {
         texto.innerHTML +=`
-            <p>nome :${element.name}</p>
-            <p>nome :${element.email}</p>
+            <h4 id="user_name" class="card-title">${element.name}</h4>
+            <p  id="user_email" class="card-text">${element.email}</p>
         `
     });
 }

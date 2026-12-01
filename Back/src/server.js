@@ -1,130 +1,181 @@
+require("dotenv").config();
 const express = require("express");
-const bodyParse = require("body-parser");
 const mongoose = require("mongoose");
-const Schema = mongoose.Schema;
-const  app = express();
 const cors = require("cors");
-require('dotenv').config();
-
-
-
-
+const bcrypt = require("bcryptjs");
 
 const PORT = process.env.PORT || 3000;
 const MONGO_URI = process.env.MONGO_URI;
-console.log('URI carregada:', MONGO_URI ? 'SIM' : 'NÃO');
-//Db
-mongoose.connect(MONGO_URI);
-const schemas =new Schema({
-    name:{
-        type:String,
-        required:[true,"Nome é Obrigatorimo"],
-        trim:true,
-        unique:true
-    },
-    email:{
-        type:String,
-        required:[true,"Email é obrigatorio"],
-        trim:true,
-        unique:true
-    },
-    saldo:{
-        type:String,
-        
-    }
-})
 
-const Client =mongoose.model("Client",schemas);
+if (!MONGO_URI) {
+  console.error("MONGO_URI não definida. Crie o arquivo .env (veja .env.example).");
+  process.exit(1);
+}
 
-///Json Parse
-app.use(bodyParse.json());
-app.use(bodyParse.urlencoded({extended:true}))
-app.use(cors({
-    origin:["http://127.0.0.1:5500",
-         "http://localhost:5500"
-    ]
-}))
-
-
-//Data
-var User = [];
-User.push(
-    {
-        id:36,
-        name:"Silvestre Esta Longe",
-        email:"silvestreestalonje@ovi.com",
-        saldo:0
-    },
-    {
-        id:24,
-        name:"Rasputinho",
-        email:"Rasputinho@ovi.com",
-        saldo:2
-    }
-)
-
-const port  = "3000";
-// Metodo Get 
-app.get("/",function (req,res,next) {
-    res.status(200).send("<h1>Hello word</h1>");
-})
-
-app.get("/loja",function (req,res,next) {
-    res.status(200).send("<h1>bem vindo a loja</h1>");
-})
-
-app.get("/usuario",function (req,res,next) {
-    Client.find().then(data =>{
-        res.status(200).send(data);
-    }).catch(e=>{
-        res.status(400).send({mensagem:"erro",erro:e});
-    });
-    
-})
-
-//receber o parametro via id
-
-app.get("/usuario/:_id",function (req,res,next) {
-    var resultData =[];
-   Client.find({_id:req.params._id}).then(data =>{
-    res.status(200).send(data);
-   }
-   ).catch(e=>{
-    res.status(400).send({
-        messagem:"erro",
-        erro:e
-    })
+// ---------- Banco ----------
+mongoose
+  .connect(MONGO_URI)
+  .then(() => console.log("MongoDB conectado"))
+  .catch((erro) => {
+    console.error("Erro ao conectar no MongoDB:", erro.message);
+    process.exit(1);
   });
-})
 
+const clientSchema = new mongoose.Schema({
+  name: {
+    type: String,
+    required: [true, "Nome é obrigatório"],
+    trim: true,
+  },
+  email: {
+    type: String,
+    required: [true, "E-mail é obrigatório"],
+    trim: true,
+    lowercase: true,
+    unique: true,
+  },
+  saldo: {
+    type: Number,
+    default: 0,
+  },
+  // select: false -> a senha (hash) nunca volta nas consultas
+  password: {
+    type: String,
+    required: [true, "Senha é obrigatória"],
+    select: false,
+  },
+});
 
-//metodo Post
-app.post("/usuario",function(req,res,next) {
+const Client = mongoose.model("Client", clientSchema);
 
-     var userTemp = new Client(req.body);
-     userTemp.save().then(data =>{
-         res.status(200).send({mensagen:"Done"});
-     }).catch(e =>{
-        res.status(500).send({mensagem:"erro",erro:e})
-     })
-})
+// ---------- Middlewares ----------
+const app = express();
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+app.use(
+  cors({
+    origin: ["http://127.0.0.1:5500", "http://localhost:5500"],
+  })
+);
 
-// metodo Put 
-app.put("/usuario/:_id",function (req,res,next) {
-   var query = {_id:req.params._id}
-    
-})
-// metodo Delete 
-app.delete("/usuario/:id",function (req,res,next) {
-    User.forEach(element=>{
-        if (element.id == req.params.id) {
-            delete User[User.indexOf(element)]
-        }
-    })
-     res.status(200).send([{mensagen:"Usuario deletado"}]);
-})
+// ---------- Funções auxiliares ----------
+function senhaValida(senha) {
+  return typeof senha === "string" && senha.length >= 6;
+}
 
+function tratarErro(res, erro) {
+  if (erro.code === 11000) {
+    return res.status(409).json({ mensagem: "E-mail já cadastrado" });
+  }
+  if (erro.name === "ValidationError") {
+    const mensagem = Object.values(erro.errors)
+      .map((e) => e.message)
+      .join("; ");
+    return res.status(400).json({ mensagem });
+  }
+  console.error(erro);
+  return res.status(500).json({ mensagem: "Erro interno no servidor" });
+}
 
-app.listen(port,function(){
-    console.log("Server litering on  port "+port);
+// ---------- Rotas ----------
+app.get("/", (req, res) => {
+  res.status(200).send("<h1>API funcionando</h1>");
+});
+
+// Listar todos
+app.get("/usuario", async (req, res) => {
+  try {
+    const usuarios = await Client.find();
+    res.status(200).json(usuarios);
+  } catch (erro) {
+    tratarErro(res, erro);
+  }
+});
+
+// Buscar por id
+app.get("/usuario/:id", async (req, res) => {
+  const { id } = req.params;
+  if (!mongoose.isValidObjectId(id)) {
+    return res.status(400).json({ mensagem: "Id inválido" });
+  }
+  try {
+    const usuario = await Client.findById(id);
+    if (!usuario) {
+      return res.status(404).json({ mensagem: "Usuário não encontrado" });
+    }
+    res.status(200).json(usuario);
+  } catch (erro) {
+    tratarErro(res, erro);
+  }
+});
+
+// Criar
+app.post("/usuario", async (req, res) => {
+  const { name, email, password } = req.body;
+  if (!senhaValida(password)) {
+    return res
+      .status(400)
+      .json({ mensagem: "A senha deve ter pelo menos 6 caracteres" });
+  }
+  try {
+    const senhaHash = await bcrypt.hash(password, 10);
+    const usuario = await Client.create({ name, email, password: senhaHash });
+    res.status(201).json({ mensagem: "Usuário criado", id: usuario._id });
+  } catch (erro) {
+    tratarErro(res, erro);
+  }
+});
+
+// Atualizar
+app.put("/usuario/:id", async (req, res) => {
+  const { id } = req.params;
+  if (!mongoose.isValidObjectId(id)) {
+    return res.status(400).json({ mensagem: "Id inválido" });
+  }
+  try {
+    const dados = {};
+    for (const campo of ["name", "email", "saldo"]) {
+      if (req.body[campo] !== undefined) dados[campo] = req.body[campo];
+    }
+    if (req.body.password !== undefined) {
+      if (!senhaValida(req.body.password)) {
+        return res
+          .status(400)
+          .json({ mensagem: "A senha deve ter pelo menos 6 caracteres" });
+      }
+      dados.password = await bcrypt.hash(req.body.password, 10);
+    }
+
+    const usuario = await Client.findByIdAndUpdate(id, dados, {
+      new: true,
+      runValidators: true,
+    });
+    if (!usuario) {
+      return res.status(404).json({ mensagem: "Usuário não encontrado" });
+    }
+    res.status(200).json(usuario);
+  } catch (erro) {
+    tratarErro(res, erro);
+  }
+});
+
+// Remover
+app.delete("/usuario/:id", async (req, res) => {
+  const { id } = req.params;
+  if (!mongoose.isValidObjectId(id)) {
+    return res.status(400).json({ mensagem: "Id inválido" });
+  }
+  try {
+    const usuario = await Client.findByIdAndDelete(id);
+    if (!usuario) {
+      return res.status(404).json({ mensagem: "Usuário não encontrado" });
+    }
+    res.status(200).json({ mensagem: "Usuário deletado" });
+  } catch (erro) {
+    tratarErro(res, erro);
+  }
+});
+
+app.listen(PORT, () => {
+  console.log(`Servidor rodando na porta ${PORT}`);
 });

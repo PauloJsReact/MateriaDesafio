@@ -12,7 +12,7 @@ require('dotenv').config();
 
 const PORT = process.env.PORT || 3000;
 const MONGO_URI = process.env.MONGO_URI;
-
+console.log('URI carregada:', MONGO_URI ? 'SIM' : 'NÃO');
 //Db
 mongoose.connect(MONGO_URI);
 const schemas =new Schema({

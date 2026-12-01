@@ -14,7 +14,7 @@ const PORT = process.env.PORT || 3000;
 const MONGO_URI = process.env.MONGO_URI;
 
 //Db
-mongoose.connect("");
+mongoose.connect(MONGO_URI);
 const schemas =new Schema({
     name:{
         type:String,

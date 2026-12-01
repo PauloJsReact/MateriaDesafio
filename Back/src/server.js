@@ -4,9 +4,17 @@ const mongoose = require("mongoose");
 const Schema = mongoose.Schema;
 const  app = express();
 const cors = require("cors");
+require('dotenv').config();
+
+
+
+
+
+const PORT = process.env.PORT || 3000;
+const MONGO_URI = process.env.MONGO_URI;
 
 //Db
-mongoose.connect("mongodb+srv://paulo21engenharia_db_user:ArX9FEWAAh4vjlOm@cluster0.xntkff4.mongodb.net/");
+mongoose.connect("");
 const schemas =new Schema({
     name:{
         type:String,
